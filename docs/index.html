@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FRM — Structured Tables (Headers Fixed)</title>
+<style>
+  :root { --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#475569; --border:#334155; --grid:#94a3b8; }
+  [data-theme="dark"] { --bg:#0b1220; --card:#0f172a; --text:#e5e7eb; --muted:#94a3b8; --border:#64748b; --grid:#475569; }
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,sans-serif}
+  .wrap{max-width:1100px;margin:16px auto;padding:0 12px}
+  .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .btn{appearance:none;border:1px solid var(--grid);background:var(--card);color:var(--text);padding:6px 10px;border-radius:10px;cursor:pointer}
+  .chip{display:inline-block;padding:2px 8px;border:1px solid var(--grid);border-radius:999px;background:transparent;color:var(--muted);font-size:12px}
+  .card{background:var(--card);border:1px solid var(--grid);border-radius:12px;margin:10px 0;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+  .content{padding:12px}
+  .stem pre{white-space:pre-wrap;background:#0b122010;border:1px dashed var(--grid);padding:8px;border-radius:10px}
+  table.grid{width:100%;border-collapse:separate;border-spacing:0}
+  table.grid th, table.grid td{border:1.5px solid var(--border);padding:6px 8px;text-align:left}
+  table.grid thead th{background:#e2e8f0}
+  table.grid tr:nth-child(even) td{background:#0b122008}
+  .opts{display:grid;gap:6px;margin-top:8px}
+  label.opt{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--grid);border-radius:10px;padding:8px;background:transparent}
+  details{margin-top:8px}
+  details summary{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>FRM Part II — Quiz (Structured Headers)</h1>
+  <div class="toolbar">
+    <button class="btn" id="newSet">New Random 15</button>
+    <button class="btn" id="all">Load All (80)</button>
+    <button class="btn" id="check">Check Score</button>
+    <span class="chip" id="score">—</span>
+  </div>
+  <div id="app">Loading…</div>
+</div>
+<script>
+function esc(s){return String(s).replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+function renderSegments(segments){
+  if(!segments || !segments.length) return '';
+  let html='';
+  for(const seg of segments){
+    if(seg.type==='text'){
+      if(seg.text && seg.text.trim()){ html += '<div class="text"><pre>'+esc(seg.text)+'</pre></div>'; }
+    }else if(seg.type==='table' && Array.isArray(seg.rows)){
+      const rows = seg.rows;
+      const hdr = seg.header_rows||0;
+      html += '<div class="tbl"><table class="grid">';
+      if(hdr>0 && rows.length){
+        html += '<thead><tr>'+rows[0].map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead>';
+      }
+      const bodyRows = hdr>0 ? rows.slice(hdr) : rows;
+      html += '<tbody>';
+      for(const r of bodyRows){
+        html += '<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>';
+      }
+      html += '</tbody></table></div>';
+    }
+  }
+  return html;
+}
+let DATA=[];
+let answers={};
+const app=document.getElementById('app');
+function renderSet(items){
+  app.innerHTML='';
+  for(const q of items){
+    const card=document.createElement('div'); card.className='card';
+    let html = '<div class="content"><div><strong>Q'+q.number+'.</strong><div class="stem">';
+    html += renderSegments(q.segments);
+    html += '</div></div><div class="opts">';
+    for(const L of ['A','B','C','D']){
+      const txt = (q.options && q.options[L]) || '';
+      html += '<label class="opt"><input type="radio" name="q'+q.number+'" value="'+L+'"> '+L+'. <span>'+esc(txt)+'</span></label>';
+    }
+    html += '</div><details><summary>Official solution</summary><div class="official"><pre>'+esc(q.official||'')+'</pre></div><div>Correct: <b>'+esc(q.answer||'?')+'</b></div></details></div>';
+    card.innerHTML = html;
+    card.addEventListener('change', (e)=>{
+      if(e.target && e.target.name==='q'+q.number){ answers[q.number]=e.target.value; }
+    });
+    app.appendChild(card);
+  }
+}
+function shuffle(a){ return a.map(x=>[Math.random(), x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]); }
+fetch('data.json', {cache:'no-store'}).then(r=>r.json()).then(data=>{
+  DATA = data;
+  const set = shuffle(DATA).slice(0,15);
+  renderSet(set);
+});
+document.getElementById('newSet').onclick = ()=>{ renderSet(shuffle(DATA).slice(0,15)); };
+document.getElementById('all').onclick = ()=>{ renderSet(DATA); };
+document.getElementById('check').onclick = ()=>{
+  let correct=0, total=0;
+  for(const q of DATA){
+    if(answers[q.number]){
+      total++;
+      if(answers[q.number]===q.answer) correct++;
+    }
+  }
+  document.getElementById('score').textContent = 'Score: '+correct+'/'+total;
+};
+</script>
+</body></html>
